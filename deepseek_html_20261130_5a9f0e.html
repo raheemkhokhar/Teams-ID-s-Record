@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TCS Johar I — MS Teams Dashboard (All Classes)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f8ff; --card:#ffffff; --text:#1e293b; --muted:#64748b;
+    --c1:#4facfe; --c2:#a78bfa; --c3:#34d399; --c4:#fbbf24;
+    --c5:#ff6b9d; --c6:#00f2fe; --c7:#f97316; --c8:#8b5cf6;
+    --border:#e2e8f0; --shadow:0 6px 24px rgba(79,172,254,.12);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,sans-serif}
+  body{background:var(--bg);color:var(--text);padding:22px}
+  header{margin-bottom:20px}
+  h1{font-size:1.65rem;background:linear-gradient(90deg,#4facfe,#a78bfa,#ff6b9d);
+     -webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);margin-top:4px;font-size:.9rem}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:22px 0}
+  .kpi{background:var(--card);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);
+       border-left:5px solid var(--c1);transition:transform .2s}
+  .kpi:hover{transform:translateY(-3px)}
+  .kpi .label{font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .kpi .value{font-size:1.8rem;font-weight:700;margin-top:6px}
+  .kpi:nth-child(2){border-color:var(--c2)} .kpi:nth-child(3){border-color:var(--c3)}
+  .kpi:nth-child(4){border-color:var(--c4)} .kpi:nth-child(5){border-color:var(--c5)}
+  .kpi:nth-child(6){border-color:var(--c6)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+  .card h3{font-size:.98rem;margin-bottom:12px;color:#334155}
+  .chart-box{position:relative;height:280px}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  input,select{padding:9px 12px;border:1px solid var(--border);border-radius:10px;
+     font-size:.85rem;outline:none;background:#fff;color:var(--text)}
+  input:focus,select:focus{border-color:var(--c1);box-shadow:0 0 0 3px rgba(79,172,254,.15)}
+  input{flex:1;min-width:180px}
+  .table-wrap{max-height:460px;overflow:auto;border-radius:10px}
+  table{width:100%;border-collapse:collapse;font-size:.83rem}
+  th{text-align:left;padding:10px 8px;background:#eef4fd;color:#475569;position:sticky;top:0;
+     cursor:pointer;user-select:none;white-space:nowrap}
+  th:hover{background:#e0ecfd}
+  td{padding:8px;border-bottom:1px solid var(--border)}
+  tr:hover td{background:#f8fbff}
+  .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:.7rem;font-weight:600}
+  .ok{background:#d1fae5;color:#065f46}
+  .pending{background:#fee2e2;color:#991b1b}
+  .pw{font-family:'Consolas',monospace;font-size:.78rem;background:#f1f5f9;padding:2px 6px;border-radius:5px}
+  .pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:.83rem;color:var(--muted)}
+  .pager button{padding:7px 14px;border:none;border-radius:8px;background:var(--c1);
+     color:#fff;cursor:pointer;font-weight:600}
+  .pager button:disabled{background:#cbd5e0;cursor:not-allowed}
+  .footer{text-align:center;color:var(--muted);font-size:.75rem;margin-top:18px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{padding:8px 16px;border-radius:20px;background:#fff;border:1px solid var(--border);
+       cursor:pointer;font-size:.82rem;font-weight:600;color:var(--muted)}
+  .tab.active{background:linear-gradient(90deg,#4facfe,#a78bfa);color:#fff;border:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎓 TCS Johar I — MS Teams Complete Dashboard</h1>
+  <div class="sub">S008 TCS Johar I • All Classes (PG, NUR, KG, Jr.1, Jr.2) • 387 Students</div>
+</header>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="grid">
+  <div class="card"><h3>👥 Students per Class</h3><div class="chart-box"><canvas id="chartClass"></canvas></div></div>
+  <div class="card"><h3>📚 Section Distribution by Class</h3><div class="chart-box"><canvas id="chartSections"></canvas></div></div>
+  <div class="card"><h3>🔑 ID Status</h3><div class="chart-box"><canvas id="chartStatus"></canvas></div></div>
+  <div class="card"><h3>🥧 Section Share</h3><div class="chart-box"><canvas id="chartPie"></canvas></div></div>
+</div>
+
+<div class="card">
+  <h3>📋 Student Records</h3>
+  <div class="controls">
+    <input id="search" placeholder="🔍 Search name, ERP, email…">
+    <select id="fClass"><option value="">All Classes</option></select>
+    <select id="fSection"><option value="">All Sections</option></select>
+    <select id="fStatus"><option value="">All Statuses</option>
+      <option>Generated</option><option>Pending</option></select>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th data-k="sr">#</th><th data-k="erp">ERP</th><th data-k="name">Student Name</th>
+        <th data-k="cls">Class</th><th data-k="sec">Section</th>
+        <th data-k="email">Email ID</th><th data-k="password">Password</th>
+        <th data-k="status">Status</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <div class="pager">
+    <span id="pageInfo"></span>
+    <span><button id="prev">◀ Prev</button> <button id="next">Next ▶</button></span>
+  </div>
+</div>
+
+<div class="footer">Data source: MS Teams Classwise ID's &amp; Password For Teachers.xlsx • S008 TCS Johar I</div>
+
+<script>
+/* ============================================================
+   FULL DATASET — All 387 students
+   Format: [Sr, ERP, Name, Class, Section, Email, Password]
+   ============================================================ */
+const RAW = [
+/* ---------- PG ---------- */
+[1,730610,"Muhammad Ibrahim Khatri","PG","T","730610.tcs@csn.edu.pk","Csn#C!ty!5"],
+[2,733157,"Syeda Safina Fatima","PG","T","733157.tcs@csn.edu.pk","Csn#Smart2"],
+[3,733213,"Ayaan Noman","PG","T","733213.tcs@csn.edu.pk","Csn@C!ty@7"],
+[4,734683,"Muhammad Mustafa Hussain","PG","T","734683.tcs@csn.edu.pk","Smart!Pak6"],
+[5,736411,"Zawwar Daniyal","PG","T","736411.tcs@csn.edu.pk","C!ty!Pak75"],
+[6,738783,"Fatima Zeeshan","PG","T","738783.tcs@csn.edu.pk","Pak@CSN@17"],
+[7,740082,"Jayden Gill","PG","T","740082.tcs@csn.edu.pk","Csn!C!ty@8"],
+[8,741258,"Safa Majeed","PG","T","741258.tcs@csn.edu.pk","Smart#Pak3"],
+[9,742518,"Arwa Mazhar Khan","PG","T","742518.tcs@csn.edu.pk","Pak!CSN#91"],
+[10,743028,"Zimal Najeeb","PG","T","743028.tcs@csn.edu.pk","Csn@Smart2"],
+[11,743834,"Syed Burair Raza","PG","T","743834.tcs@csn.edu.pk","Smart#Csn1"],
+[12,744267,"Muhammad Arham Soomro","PG","T","744267.tcs@csn.edu.pk","Csn@Pak@68"],
+[13,714501,"Aahil Khan","PG","T","714501.tcs@csn.edu.pk","C!ty#Pak@4"],
+[14,753888,"Muhammad Arham Dhamraho","PG","T","753888.tcs@csn.edu.pk","CSN#Csn#35"],
+[15,740477,"Muhammad Arham","PG","T","740477.tcs@csn.edu.pk","CSN@C!ty@1"],
+[16,757157,"Fariz Ali","PG","T","757157.tcs@csn.edu.pk","Csn!CSN#36"],
+[17,757415,"Amal Fatima","PG","T","757415.tcs@csn.edu.pk","Smart#CSN9"],
+[18,730231,"Shuraim Ali Khan","PG","T","730231.tcs@csn.edu.pk","C!ty!Csn51"],
+/* ---------- NUR ---------- */
+[19,692950,"Muhammad Mustafa","NUR","T","692950.tcs@csn.edu.pk","Smart!Csn8"],
+[20,694315,"Syed Azhaan Ali Jaffri","NUR","T","694315.tcs@csn.edu.pk","C!ty#CSN!2"],
+[21,697116,"Muhammad Almeer Shayan","NUR","T","697116.tcs@csn.edu.pk","Pak@CSN!65"],
+[22,698977,"Azka Fatima","NUR","T","698977.tcs@csn.edu.pk","CSN!Smart7"],
+[23,699786,"Ali Zeeshan","NUR","T","699786.tcs@csn.edu.pk","C!ty!CSN@6"],
+[24,700051,"Mahira Bukhari","NUR","T","700051.tcs@csn.edu.pk","Pak#C!ty@7"],
+[25,700520,"Sarah Zeeshan","NUR","T","700520.tcs@csn.edu.pk","Pak#C!ty@8"],
+[26,705186,"Ayaan Ahmed","NUR","T","705186.tcs@csn.edu.pk","Pak#C!ty79"],
+[27,733133,"Syed Khizar Humayun","NUR","T","733133.tcs@csn.edu.pk","CSN@Pak#66"],
+[28,734889,"Rohan Khatri","NUR","T","734889.tcs@csn.edu.pk","C!ty!Pak93"],
+[29,740539,"Muhammad Fahham Shaikh","NUR","T","740539.tcs@csn.edu.pk","ID Not Generated"],
+[30,742809,"Zimal Shahbaz","NUR","T","742809.tcs@csn.edu.pk","ID Not Generated"],
+[31,743567,"Shehryar Ahmed","NUR","T","743567.tcs@csn.edu.pk","ID Not Generated"],
+[32,744065,"Insha Faheem","NUR","T","744065.tcs@csn.edu.pk","ID Not Generated"],
+[33,744706,"Maliha Mujtaba kori","NUR","T","744706.tcs@csn.edu.pk","ID Not Generated"],
+[34,718791,"Syed Mosa Khizar","NUR","T","718791.tcs@csn.edu.pk","Smart@CSN9"],
+[35,745129,"Alaaya Mansoor","NUR","T","745129.tcs@csn.edu.pk","ID Not Generated"],
+[36,745417,"Ayan Waseem","NUR","T","745417.tcs@csn.edu.pk","ID Not Generated"],
+[37,749388,"Mirhaa Umer","NUR","T","749388.tcs@csn.edu.pk","ID Not Generated"],
+[38,750514,"Anfaal Zohra","NUR","T","750514.tcs@csn.edu.pk","ID Not Generated"],
+[39,704156,"Syeda Amna Asim","NUR","T","704156.tcs@csn.edu.pk","ID Not Generated"],
+[40,722254,"Muhammad Raheem Bhutto","NUR","C","722254.tcs@csn.edu.pk","Smart#CSN6"],
+[41,722328,"Ayra Khan","NUR","C","722328.tcs@csn.edu.pk","Csn@C!ty62"],
+[42,722343,"Rao Muhammad Aahil","NUR","C","722343.tcs@csn.edu.pk","C!ty#CSN#8"],
+[43,723437,"Ume Amraha Thebo","NUR","C","723437.tcs@csn.edu.pk","C!ty@Pak!8"],
+[44,723436,"Syeda Eshal Rabbani","NUR","C","723436.tcs@csn.edu.pk","Csn@Smart4"],
+[45,723449,"Kiswa","NUR","C","723449.tcs@csn.edu.pk","C!ty#Csn#9"],
+[46,725537,"Syeda Yashfa Bukhari","NUR","C","725537.tcs@csn.edu.pk","Csn!Smart5"],
+[47,728259,"Maya Fatima","NUR","C","728259.tcs@csn.edu.pk","ID Not Generated"],
+[48,705416,"Manzoor Ali Baloch","NUR","C","705416.tcs@csn.edu.pk","Pak#Csn!14"],
+[49,705420,"Fatima Habib","NUR","C","705420.tcs@csn.edu.pk","Csn@Pak!32"],
+[50,733967,"Ayzal Adeel","NUR","C","733967.tcs@csn.edu.pk","Pak@Smart7"],
+[51,734311,"Muhammad Ibrahim","NUR","C","734311.tcs@csn.edu.pk","Csn@C!ty@5"],
+[52,734896,"Syeda Ayesha Bukhari","NUR","C","734896.tcs@csn.edu.pk","CSN!Pak@44"],
+[53,739373,"M. Moosa Chaniho","NUR","C","739373.tcs@csn.edu.pk","Csn!Pak#82"],
+[54,739191,"Ayesha Kamil","NUR","C","739191.tcs@csn.edu.pk","CSN#Pak!31"],
+[55,740850,"Muhammad Hussain","NUR","C","740850.tcs@csn.edu.pk","Pak@C!ty!9"],
+[56,744165,"Mustafa Abbas","NUR","C","744165.tcs@csn.edu.pk","C!ty#CSN#4"],
+[57,744131,"M. Zayyan Owais","NUR","C","744131.tcs@csn.edu.pk","C!ty@Csn#3"],
+[58,744998,"M. Zaviyan Zubair","NUR","C","744998.tcs@csn.edu.pk","Smart#Csn5"],
+[59,744428,"Muhammad Mustafa","NUR","C","744428.tcs@csn.edu.pk","Csn#C!ty63"],
+[60,745415,"Miraal Nadeem","NUR","C","745415.tcs@csn.edu.pk","ID Not Generated"],
+[61,751882,"Hadiya Wahaj","NUR","C","751882.tcs@csn.edu.pk","ID Not Generated"],
+[62,735101,"S. M. Haider Rizvi","NUR","C","735101.tcs@csn.edu.pk","C!ty!Pak84"],
+[63,750064,"Anum Bashir","NUR","N","750064.tcs@csn.edu.pk","ID Not Generated"],
+[64,744558,"Muhammad Essa","NUR","N","744558.tcs@csn.edu.pk","ID Not Generated"],
+[65,744450,"Bakhtawar shar","NUR","N","744450.tcs@csn.edu.pk","C!ty!Pak94"],
+[66,730649,"Muhammad Danyal","NUR","N","730649.tcs@csn.edu.pk","C!ty!Pak19"],
+[67,733478,"Sheikh Mujtaba Ahmed","NUR","N","733478.tcs@csn.edu.pk","Smart@CSN3"],
+[68,739534,"Amal Yousaf","NUR","N","739534.tcs@csn.edu.pk","ID Not Generated"],
+[69,704134,"Taimoor Mirza","NUR","N","704134.tcs@csn.edu.pk","Csn@C!ty28"],
+[70,749385,"Laraib Ahmed","NUR","N","749385.tcs@csn.edu.pk","ID Not Generated"],
+[71,749384,"Miraal Ahmed","NUR","N","749384.tcs@csn.edu.pk","ID Not Generated"],
+[72,748402,"Hassan Ali","NUR","N","748402.tcs@csn.edu.pk","ID Not Generated"],
+[73,751357,"Sheikh Mikael Yahya","NUR","N","751357.tcs@csn.edu.pk","ID Not Generated"],
+[74,750218,"Syed Ali Akbar Bukhari","NUR","N","750218.tcs@csn.edu.pk","ID Not Generated"],
+[75,750225,"Sunaena Usman","NUR","N","750225.tcs@csn.edu.pk","ID Not Generated"],
+[76,752097,"Aizah Umer","NUR","N","752097.tcs@csn.edu.pk","ID Not Generated"],
+[77,753654,"Aarish Ali Abbasi","NUR","N","753654.tcs@csn.edu.pk","ID Not Generated"],
+[78,750212,"Muhammad Zahran Khan","NUR","N","750212.tcs@csn.edu.pk","ID Not Generated"],
+[79,703314,"Syed Mustafa Ali","NUR","N","703314.tcs@csn.edu.pk","C!ty#Pak44"],
+[80,758665,"Muhammad Moaz Qureshi","NUR","N","758665.tcs@csn.edu.pk","ID Not Generated"],
+[81,758771,"Mustafa Zohair","NUR","N","758771.tcs@csn.edu.pk","ID Not Generated"],
+[82,759993,"Muhammad Hamza Khan","NUR","N","759993.tcs@csn.edu.pk","ID Not Generated"],
+[83,757426,"Shanzay Usama","NUR","N","757426.tcs@csn.edu.pk","ID Not Generated"],
+/* ---------- KG ---------- */
+[84,664005,"Muhammad Ghani","KG","T","664005.tcs@csn.edu.pk","Csn!C!ty#7"],
+[85,671427,"Syeda Raafiyah Awais","KG","T","671427.tcs@csn.edu.pk","Pak@Csn!42"],
+[86,669405,"Syed Musa Hassan","KG","T","669405.tcs@csn.edu.pk","C!ty#Pak!2"],
+[87,661438,"Rayan Abbasi","KG","T","661438.tcs@csn.edu.pk","C!ty#Pak@2"],
+[88,676383,"Muhammad Rohaan Zia","KG","T","676383.tcs@csn.edu.pk","Csn@Pak#71"],
+[89,693571,"Maryam Fatima","KG","T","693571.tcs@csn.edu.pk","C!ty!Csn@2"],
+[90,699598,"Syeda Ayesha Amir","KG","T","699598.tcs@csn.edu.pk","C!ty!Csn16"],
+[91,699900,"Musa Bin Hunain","KG","T","699900.tcs@csn.edu.pk","Csn#CSN!82"],
+[92,694316,"Mishal Fatima","KG","T","694316.tcs@csn.edu.pk","Pak!Csn#16"],
+[93,702926,"Salar Hussain","KG","T","702926.tcs@csn.edu.pk","CSN#C!ty18"],
+[94,703486,"Syed Muhammad Kumail Rizvi","KG","T","703486.tcs@csn.edu.pk","ID Not Generated"],
+[95,705421,"Zuha Siddiquie","KG","T","705421.tcs@csn.edu.pk","ID Not Generated"],
+[96,705458,"Kushbakht Mohsin","KG","T","705458.tcs@csn.edu.pk","ID Not Generated"],
+[97,706912,"Mishal Hussain.","KG","T","706912.tcs@csn.edu.pk","ID Not Generated"],
+[98,707208,"Syyeda Zoya Ahmad","KG","T","707208.tcs@csn.edu.pk","ID Not Generated"],
+[99,707605,"Eman Sheikh","KG","T","707605.tcs@csn.edu.pk","ID Not Generated"],
+[100,709979,"Minhaal","KG","T","709979.tcs@csn.edu.pk","ID Not Generated"],
+[101,711633,"Abdul Haadi","KG","T","711633.tcs@csn.edu.pk","ID Not Generated"],
+[102,730389,"Muhammad Hussain Saleem","KG","T","730389.tcs@csn.edu.pk","CSN!C!ty16"],
+[103,673817,"Ali Hamza","KG","T","673817.tcs@csn.edu.pk","C!ty@CSN64"],
+[104,676443,"Amal Mohsin","KG","T","676443.tcs@csn.edu.pk","Pak!CSN@99"],
+[105,741978,"Ayra Ahmed Zuberi","KG","T","741978.tcs@csn.edu.pk","CSN@Smart1"],
+[106,733269,"Ayla Noor Sangi","KG","T","733269.tcs@csn.edu.pk","Csn@CSN!78"],
+[107,680604,"Rimal Salam","KG","T","680604.tcs@csn.edu.pk","Smart@Pak4"],
+[108,744867,"Orhan Hussain Mirani","KG","T","744867.tcs@csn.edu.pk","C!ty@CSN53"],
+[109,710732,"Khizir Sajjjad Larik","KG","T","710732.tcs@csn.edu.pk","CSN!Smart6"],
+[110,685697,"Muhammad Zohan","KG","C","685697.tcs@csn.edu.pk","C!ty!Csn!3"],
+[111,686605,"Yusra Yasir","KG","C","686605.tcs@csn.edu.pk","Pak#C!ty!5"],
+[112,681181,"Areesha Fatima","KG","C","681181.tcs@csn.edu.pk","Pak!Csn@36"],
+[113,699083,"Suhaan Pirani","KG","C","699083.tcs@csn.edu.pk","Csn#CSN@98"],
+[114,701769,"Abdul Manan","KG","C","701769.tcs@csn.edu.pk","Pak!Smart8"],
+[115,700048,"Zaviyar Salik","KG","C","700048.tcs@csn.edu.pk","Csn#Smart2"],
+[116,701318,"Syed Ali Akbar Rizvi","KG","C","701318.tcs@csn.edu.pk","C!ty@CSN13"],
+[117,702377,"Haniya Kamran","KG","C","702377.tcs@csn.edu.pk","C!ty!Csn!9"],
+[118,704512,"Muhammad Azlan","KG","C","704512.tcs@csn.edu.pk","Smart@Pak4"],
+[119,674130,"Muhammad Azlan Awan","KG","C","674130.tcs@csn.edu.pk","Pak@Csn!68"],
+[120,703782,"Ayzel Kabeer","KG","C","703782.tcs@csn.edu.pk","C!ty!Csn35"],
+[121,703881,"Sarah Salman","KG","C","703881.tcs@csn.edu.pk","C!ty@CSN!2"],
+[122,709094,"Fatima Tuz Zahra","KG","C","709094.tcs@csn.edu.pk","CSN!Csn#37"],
+[123,730736,"Insha Zehra","KG","C","730736.tcs@csn.edu.pk","Csn!Pak!66"],
+[124,743702,"Syed Jahanzeb Shah","KG","C","743702.tcs@csn.edu.pk","ID Not Generated"],
+[125,743782,"Zaviyar Jahanzeb","KG","C","743782.tcs@csn.edu.pk","ID Not Generated"],
+[126,719793,"Buraq Basit","KG","C","719793.tcs@csn.edu.pk","Smart#CSN8"],
+[127,671576,"Muhammad Abu Bakar","KG","S","671576.tcs@csn.edu.pk","C!ty!Csn33"],
+[128,671654,"Shiza Fatima","KG","S","671654.tcs@csn.edu.pk","C!ty@CSN62"],
+[129,668328,"Mahreen","KG","S","668328.tcs@csn.edu.pk","Smart!Pak6"],
+[130,671507,"Muhammad Ali Hussain","KG","S","671507.tcs@csn.edu.pk","C!ty@Csn#5"],
+[131,676453,"Muhammad Ali Asghar","KG","S","676453.tcs@csn.edu.pk","Csn#Pak!69"],
+[132,679923,"Arshmaan Ali Sijjeel","KG","S","679923.tcs@csn.edu.pk","Pak@Csn!61"],
+[133,697707,"Muhammad Usman Siddiqui","KG","S","697707.tcs@csn.edu.pk","Smart!CSN5"],
+[134,638664,"Syeda Konain Zehra","KG","S","638664.tcs@csn.edu.pk","Pak#Smart5"],
+[135,698390,"Azlan Hassan Khan","KG","S","698390.tcs@csn.edu.pk","CSN@Csn#36"],
+[136,703660,"Muhammad Orhan","KG","S","703660.tcs@csn.edu.pk","C!ty@Csn96"],
+[137,704218,"Muhammad Khizar","KG","S","704218.tcs@csn.edu.pk","C!ty#Pak@9"],
+[138,709924,"Ayeza Khan","KG","S","709924.tcs@csn.edu.pk","Csn!C!ty!2"],
+[139,713799,"Ibrahim Arsalan","KG","S","713799.tcs@csn.edu.pk","CSN!C!ty@3"],
+[140,716847,"Ivaan Aijaz","KG","S","716847.tcs@csn.edu.pk","C!ty@Pak36"],
+[141,718528,"Shahzain Ali Soomro","KG","S","718528.tcs@csn.edu.pk","Csn!Smart9"],
+[142,732217,"Muhammad Rayyan","KG","S","732217.tcs@csn.edu.pk","CSN!Csn@88"],
+[143,741134,"Qiswa Imran","KG","S","741134.tcs@csn.edu.pk","ID Not Generated"],
+[144,742808,"Zohan Ahmed Khan","KG","S","742808.tcs@csn.edu.pk","Smart!CSN4"],
+[145,673951,"Syed Muhammad Rayyan","KG","S","673951.tcs@csn.edu.pk","CSN!Pak!43"],
+[146,741783,"Syed Muhammad Hussain Kashan Kazmi","KG","S","741783.tcs@csn.edu.pk","Pak!C!ty53"],
+[147,677321,"Suleman Farooquie","KG","S","677321.tcs@csn.edu.pk","Smart@Csn3"],
+[148,682852,"Syeda Shezel Shahryar","KG","S","682852.tcs@csn.edu.pk","CSN#Pak!51"],
+[149,709942,"Ali Raza","KG","S","709942.tcs@csn.edu.pk","Pak@Smart4"],
+[150,713594,"Muhammad Zohan","KG","S","713594.tcs@csn.edu.pk","Smart#Csn7"],
+[151,719061,"Arshman Awais","KG","S","719061.tcs@csn.edu.pk","CSN!Csn!39"],
+[152,688861,"Amal Najeeb","KG","S","688861.tcs@csn.edu.pk","CSN#Pak@18"],
+[153,714495,"Arbab Sarfaraz Sikandar","KG","N","714495.tcs@csn.edu.pk","C!ty@Pak!4"],
+[154,662144,"S.M. Ali Akbar Zaidi","KG","N","662144.tcs@csn.edu.pk","CSN!Csn#26"],
+[155,681717,"Dur e Najaf","KG","N","681717.tcs@csn.edu.pk","Csn#Pak#28"],
+[156,705583,"Ayesha Habib","KG","N","705583.tcs@csn.edu.pk","CSN@C!ty11"],
+[157,670374,"Zarlish Fatima","KG","N","670374.tcs@csn.edu.pk","Pak@Csn#63"],
+[158,678701,"Irtaza Hussain","KG","N","678701.tcs@csn.edu.pk","CSN#Smart7"],
+[159,716670,"Fawad Jameel Ahmed","KG","N","716670.tcs@csn.edu.pk","Pak#C!ty#7"],
+[160,684489,"Noor Nayeem","KG","N","684489.tcs@csn.edu.pk","Pak@CSN@71"],
+[161,696623,"Syeda Kubra Batool","KG","N","696623.tcs@csn.edu.pk","Csn#Pak!29"],
+[162,669806,"Zohan Ali","KG","N","669806.tcs@csn.edu.pk","C!ty@Pak#6"],
+[163,733321,"Muhammad Haider Mujtaba","KG","N","733321.tcs@csn.edu.pk","Csn!Pak@97"],
+[164,734042,"M. Rohaan Noman","KG","N","734042.tcs@csn.edu.pk","CSN@Smart3"],
+[165,717261,"Syed Siraj Munir Shah","KG","N","717261.tcs@csn.edu.pk","Pak#C!ty!2"],
+[166,740345,"Muhammad Abdul Waris Khan","KG","N","740345.tcs@csn.edu.pk","Pak#CSN@41"],
+[167,740350,"Muhammad Azlan","KG","N","740350.tcs@csn.edu.pk","Csn@Smart6"],
+[168,745058,"Muhammad Hashir Rizwan","KG","N","745058.tcs@csn.edu.pk","Csn#C!ty!7"],
+[169,693314,"Muhammad Ayaan Sheikh","KG","N","693314.tcs@csn.edu.pk","Smart#Csn4"],
+[170,676471,"Syed Ashad Hussain Rizvi","KG","N","676471.tcs@csn.edu.pk","C!ty!Csn#6"],
+[171,687540,"Mehmet Bin Faisal","KG","E","687540.tcs@csn.edu.pk","CSN!C!ty!8"],
+[172,705911,"Fatima Sajid","KG","E","705911.tcs@csn.edu.pk","Csn@C!ty!7"],
+[173,711932,"Ameera Fatima","KG","E","711932.tcs@csn.edu.pk","C!ty@Pak!8"],
+[174,709617,"Muhammad Umer","KG","E","709617.tcs@csn.edu.pk","Csn#C!ty63"],
+[175,729278,"M. Shahzain Khan Ghouri","KG","E","729278.tcs@csn.edu.pk","ID Not Generated"],
+[176,706849,"Almeer Arif","KG","E","706849.tcs@csn.edu.pk","Smart@Pak3"],
+[177,691599,"Rao Muhammad Umer","KG","E","691599.tcs@csn.edu.pk","Smart!CSN7"],
+[178,737403,"Yashfa Fatima","KG","E","737403.tcs@csn.edu.pk","ID Not Generated"],
+[179,741143,"Emaan Masood","KG","E","741143.tcs@csn.edu.pk","ID Not Generated"],
+[180,742921,"Muhammad Hashum Abbas","KG","E","742921.tcs@csn.edu.pk","ID Not Generated"],
+[181,744031,"Bilal Mohsin","KG","E","744031.tcs@csn.edu.pk","ID Not Generated"],
+[182,684799,"Meharma Rashid","KG","E","684799.tcs@csn.edu.pk","Csn!C!ty!3"],
+[183,744876,"M. Izhaan Shaikh","KG","E","744876.tcs@csn.edu.pk","ID Not Generated"],
+[184,745005,"Muhammad Ali Sukiya","KG","E","745005.tcs@csn.edu.pk","ID Not Generated"],
+[185,709189,"Hunain Abbasi","KG","E","709189.tcs@csn.edu.pk","C!ty#CSN41"],
+[186,752613,"Ansha Naveed Sheikh","KG","E","752613.tcs@csn.edu.pk","ID Not Generated"],
+[187,755029,"Muhammad Siddique","KG","E","755029.tcs@csn.edu.pk","ID Not Generated"],
+[188,757874,"Ahmed Mustafa Baig","KG","E","757874.tcs@csn.edu.pk","ID Not Generated"],
+[189,679575,"Minha Mehran","KG","E","679575.tcs@csn.edu.pk","Pak#CSN!59"],
+[190,671349,"Rumaisa Ahsan","KG","E","671349.tcs@csn.edu.pk","Smart@Csn2"],
+/* ---------- Jr.1 ---------- */
+[191,632871,"Nirvin Piryani","Jr.1","T","632871.tcs@csn.edu.pk","C!ty@Csn69"],
+[192,632870,"Nysa Piryani","Jr.1","T","632870.tcs@csn.edu.pk","Smart!CSN2"],
+[193,634867,"Muhammad Hasan","Jr.1","T","634867.tcs@csn.edu.pk","Pak#CSN@85"],
+[194,643121,"Zara Fatima","Jr.1","T","643121.tcs@csn.edu.pk","CSN@Csn!63"],
+[195,643795,"Mirza Nehal Baig","Jr.1","T","643795.tcs@csn.edu.pk","C!ty!Csn@4"],
+[196,637476,"Maryum Kashif","Jr.1","T","637476.tcs@csn.edu.pk","C!ty@Csn@6"],
+[197,664014,"Hania Imran","Jr.1","T","664014.tcs@csn.edu.pk","Csn@CSN!54"],
+[198,683653,"Zainab Batool","Jr.1","T","683653.tcs@csn.edu.pk","Smart@Pak6"],
+[199,700908,"Zunaisha Hammad","Jr.1","T","700908.tcs@csn.edu.pk","CSN!C!ty@6"],
+[200,705628,"Eraj Zehra Jaffery","Jr.1","T","705628.tcs@csn.edu.pk","C!ty!Csn85"],
+[201,705443,"Fatima Saleem","Jr.1","T","705443.tcs@csn.edu.pk","Csn#C!ty#4"],
+[202,705635,"Haya Nadeem","Jr.1","T","705635.tcs@csn.edu.pk","Smart@Pak5"],
+[203,706911,"Irtaza Hussain","Jr.1","T","706911.tcs@csn.edu.pk","Csn#CSN@62"],
+[204,707505,"Muhammad Aaliyan","Jr.1","T","707505.tcs@csn.edu.pk","C!ty@Csn93"],
+[205,661437,"Hasnain Ali","Jr.1","T","661437.tcs@csn.edu.pk","C!ty!Csn#8"],
+[206,653596,"Muhammad Aariz Baig","Jr.1","T","653596.tcs@csn.edu.pk","C!ty@Pak57"],
+[207,651524,"Mir Dariyush Kabeer","Jr.1","T","651524.tcs@csn.edu.pk","C!ty@Pak19"],
+[208,714500,"Muhammad Zohan Khan","Jr.1","T","714500.tcs@csn.edu.pk","Pak@C!ty#9"],
+[209,630403,"Ahmed Ali","Jr.1","T","630403.tcs@csn.edu.pk","C!ty#Csn87"],
+[210,730447,"Syed Arhum Wasti","Jr.1","T","730447.tcs@csn.edu.pk","Csn@Pak@27"],
+[211,633096,"Zainab Saad","Jr.1","C","633096.tcs@csn.edu.pk","Csn#CSN@51"],
+[212,651761,"Muhammad Zayan","Jr.1","C","651761.tcs@csn.edu.pk","Smart#Csn1"],
+[213,658062,"Thana Habib","Jr.1","C","658062.tcs@csn.edu.pk","C!ty#Csn21"],
+[214,664098,"Aariz Salman","Jr.1","C","664098.tcs@csn.edu.pk","Pak!CSN!52"],
+[215,661518,"Muhammad Mussab Khuhro","Jr.1","C","661518.tcs@csn.edu.pk","C!ty!CSN!4"],
+[216,673206,"Syed Maalik e Ashtar Bukhari","Jr.1","C","673206.tcs@csn.edu.pk","Pak!CSN!22"],
+[217,651941,"Muhammad Burhan","Jr.1","C","651941.tcs@csn.edu.pk","CSN!C!ty34"],
+[218,686619,"Mirha Faisal","Jr.1","C","686619.tcs@csn.edu.pk","C!ty@CSN43"],
+[219,665526,"Amna Suleman","Jr.1","C","665526.tcs@csn.edu.pk","Pak!C!ty#4"],
+[220,698899,"Dua Zainab","Jr.1","C","698899.tcs@csn.edu.pk","Csn@C!ty@2"],
+[221,694974,"Yashal Bano","Jr.1","C","694974.tcs@csn.edu.pk","Pak!C!ty95"],
+[222,704028,"Muhammad Ahil Maaz","Jr.1","C","704028.tcs@csn.edu.pk","Smart#Csn4"],
+[223,646234,"Mirha Fazal","Jr.1","C","646234.tcs@csn.edu.pk","CSN@C!ty#8"],
+[224,671670,"Syed Faizan Ali","Jr.1","C","671670.tcs@csn.edu.pk","Pak#C!ty33"],
+[225,717262,"SYEDA MADINAH GUL SHAH","Jr.1","C","717262.tcs@csn.edu.pk","C!ty#Csn72"],
+[226,697562,"Muhammad Hashir","Jr.1","C","697562.tcs@csn.edu.pk","CSN#C!ty49"],
+[227,732215,"Abdul Ahad Baloch","Jr.1","C","732215.tcs@csn.edu.pk","CSN#Csn#54"],
+[228,647604,"Muhammad Arham Saad","Jr.1","C","647604.tcs@csn.edu.pk","CSN@Smart7"],
+[229,637500,"Muhammad Hussain","Jr.1","S","637500.tcs@csn.edu.pk","CSN@Csn@65"],
+[230,639931,"Abdul Ahad Bukhari","Jr.1","S","639931.tcs@csn.edu.pk","C!ty#Csn#3"],
+[231,646166,"Azm Umair","Jr.1","S","646166.tcs@csn.edu.pk","Csn#C!ty#6"],
+[232,647618,"Muhammad Mahbir","Jr.1","S","647618.tcs@csn.edu.pk","CSN!C!ty77"],
+[233,655828,"Aiza Afzal","Jr.1","S","655828.tcs@csn.edu.pk","Pak@Smart5"],
+[234,663839,"Yusra Abid Mazari","Jr.1","S","663839.tcs@csn.edu.pk","Csn@CSN#83"],
+[235,668090,"Alizeh Umer","Jr.1","S","668090.tcs@csn.edu.pk","Smart!CSN2"],
+[236,669018,"Arham Ali","Jr.1","S","669018.tcs@csn.edu.pk","Smart@Pak4"],
+[237,672641,"Azlina Mirza","Jr.1","S","672641.tcs@csn.edu.pk","Smart@Pak1"],
+[238,675103,"Zaira Fatima","Jr.1","S","675103.tcs@csn.edu.pk","C!ty!Csn17"],
+[239,650892,"Mirha Malik","Jr.1","S","650892.tcs@csn.edu.pk","Pak#C!ty74"],
+[240,664490,"Syeda Zara Abidi","Jr.1","S","664490.tcs@csn.edu.pk","Csn@CSN!16"],
+[241,682281,"Kabir Ahmed","Jr.1","S","682281.tcs@csn.edu.pk","CSN!Smart5"],
+[242,705454,"Minha Ali","Jr.1","S","705454.tcs@csn.edu.pk","Pak#C!ty79"],
+[243,706769,"Mirha Zuberi","Jr.1","S","706769.tcs@csn.edu.pk","Pak@C!ty72"],
+[244,707330,"Abeeha Fatima","Jr.1","S","707330.tcs@csn.edu.pk","Csn#Smart2"],
+[245,708501,"Muhammad Zaid","Jr.1","S","708501.tcs@csn.edu.pk","Pak#Smart5"],
+[246,634630,"Mehak Hannan","Jr.1","S","634630.tcs@csn.edu.pk","Pak#C!ty!8"],
+[247,636982,"Syed Shahran Shehroz Sabzwari","Jr.1","S","636982.tcs@csn.edu.pk","Csn@CSN#24"],
+[248,750502,"Farhan Ahmed","Jr.1","S","750502.tcs@csn.edu.pk","CSN#C!ty#9"],
+[249,756847,"Muhammad Rayyan","Jr.1","S","756847.tcs@csn.edu.pk","Csn!C!ty!5"],
+[250,675654,"Syeda Mirha Ibrahim","Jr.1","S","675654.tcs@csn.edu.pk","Csn@C!ty87"],
+[251,650906,"Ahmed Hassan","Jr.1","N","650906.tcs@csn.edu.pk","Pak!C!ty78"],
+[252,651112,"Muhammad Ismail Ayaz","Jr.1","N","651112.tcs@csn.edu.pk","CSN#C!ty48"],
+[253,653380,"Muhammad Arman Chaudhry","Jr.1","N","653380.tcs@csn.edu.pk","Csn@Pak@61"],
+[254,656631,"Abdul Ahad","Jr.1","N","656631.tcs@csn.edu.pk","CSN#Smart6"],
+[255,662166,"Muhammad Abdullah Imran","Jr.1","N","662166.tcs@csn.edu.pk","C!ty#CSN82"],
+[256,668143,"Muhammad Hashir Mehmood","Jr.1","N","668143.tcs@csn.edu.pk","CSN@Csn#51"],
+[257,670106,"Fatima Hassan","Jr.1","N","670106.tcs@csn.edu.pk","C!ty#CSN#4"],
+[258,640449,"Rayyan Durrani","Jr.1","N","640449.tcs@csn.edu.pk","Csn@CSN#19"],
+[259,685431,"Noor ul Ain Farooquie","Jr.1","N","685431.tcs@csn.edu.pk","Csn@C!ty#4"],
+[260,664027,"Fatima Ali","Jr.1","N","664027.tcs@csn.edu.pk","CSN!Csn#64"],
+[261,702334,"Muhammad Ahad Jahangir","Jr.1","N","702334.tcs@csn.edu.pk","Smart@Pak9"],
+[262,682395,"Muhammad Dawood Ashraf","Jr.1","N","682395.tcs@csn.edu.pk","C!ty!CSN!3"],
+[263,636359,"Muhammad Alhaan Usmani","Jr.1","N","636359.tcs@csn.edu.pk","Csn@C!ty26"],
+[264,707198,"Muhammad Ozaan Zohaib","Jr.1","N","707198.tcs@csn.edu.pk","Pak!C!ty29"],
+[265,710661,"Kiswa Sajid","Jr.1","N","710661.tcs@csn.edu.pk","CSN@C!ty#6"],
+[266,637376,"Wila e Fatima","Jr.1","N","637376.tcs@csn.edu.pk","Smart#Csn8"],
+[267,662272,"Affan Ali Khan","Jr.1","N","662272.tcs@csn.edu.pk","Pak#Smart4"],
+[268,674458,"Syed Muhammad Zaki","Jr.1","N","674458.tcs@csn.edu.pk","C!ty@Pak61"],
+[269,649134,"Muhammad Taimoor","Jr.1","N","649134.tcs@csn.edu.pk","C!ty@Pak96"],
+[270,639356,"Muhammad Ayub Sheikh","Jr.1","E","639356.tcs@csn.edu.pk","CSN!Smart5"],
+[271,646164,"Agha Qasim Ahmed","Jr.1","E","646164.tcs@csn.edu.pk","Pak@C!ty96"],
+[272,682458,"Hareem Fatima","Jr.1","E","682458.tcs@csn.edu.pk","C!ty@CSN#3"],
+[273,681516,"Amar Deep","Jr.1","E","681516.tcs@csn.edu.pk","CSN@Pak!45"],
+[274,684093,"Fabiha Junaid","Jr.1","E","684093.tcs@csn.edu.pk","Csn!C!ty!8"],
+[275,659099,"Abdul Qadir Junejo","Jr.1","E","659099.tcs@csn.edu.pk","CSN!Csn@67"],
+[276,688876,"Zayan Ali","Jr.1","E","688876.tcs@csn.edu.pk","C!ty@Pak#3"],
+[277,690789,"Mahrun Nisa Buhutto","Jr.1","E","690789.tcs@csn.edu.pk","ID Not Generated"],
+[278,678458,"Muhammad Usman Saif","Jr.1","E","678458.tcs@csn.edu.pk","C!ty!CSN!8"],
+[279,699787,"Hareem Qureshi","Jr.1","E","699787.tcs@csn.edu.pk","Pak@C!ty@9"],
+[280,710665,"Aina Siddiqui","Jr.1","E","710665.tcs@csn.edu.pk","C!ty!Pak!3"],
+[281,682652,"Mariyam Arsalan","Jr.1","E","682652.tcs@csn.edu.pk","Csn@Smart3"],
+[282,742784,"Ayat Bint e Taha","Jr.1","E","742784.tcs@csn.edu.pk","Pak!C!ty36"],
+[283,663540,"Miran Malik","Jr.1","E","663540.tcs@csn.edu.pk","Csn@Pak@84"],
+[284,736986,"Syed Zamin Abbas","Jr.1","E","736986.tcs@csn.edu.pk","Pak@CSN#86"],
+[285,749887,"Mishal Fawad","Jr.1","E","749887.tcs@csn.edu.pk","Smart@CSN6"],
+[286,757732,"Tarooba","Jr.1","E","757732.tcs@csn.edu.pk","Pak!CSN#14"],
+/* ---------- Jr.2 ---------- */
+[287,609834,"Arham Omair Mushfiq","Jr.2","T","609834.tcs@csn.edu.pk","CSN@Csn@91"],
+[288,610534,"Azan bin Kazim","Jr.2","T","610534.tcs@csn.edu.pk","C!ty#Csn62"],
+[289,610685,"Muhammad Nayel Shayan","Jr.2","T","610685.tcs@csn.edu.pk","CSN!C!ty@4"],
+[290,612637,"Maryam Hussain","Jr.2","T","612637.tcs@csn.edu.pk","Csn#C!ty!9"],
+[291,613246,"Eshaal Kamran","Jr.2","T","613246.tcs@csn.edu.pk","Pak!Csn#48"],
+[292,638779,"Hoorain Fatima Yasir","Jr.2","T","638779.tcs@csn.edu.pk","Csn@C!ty67"],
+[293,643804,"Saleema Allauddin","Jr.2","T","643804.tcs@csn.edu.pk","Csn#CSN@53"],
+[294,644748,"Ifrah Fatima","Jr.2","T","644748.tcs@csn.edu.pk","C!ty@Csn!4"],
+[295,652224,"Balaj Tanveer Malik","Jr.2","T","652224.tcs@csn.edu.pk","Pak#C!ty@6"],
+[296,641434,"Hareem Fatima","Jr.2","T","641434.tcs@csn.edu.pk","Csn#Smart4"],
+[297,674737,"Aliyan Ali","Jr.2","T","674737.tcs@csn.edu.pk","CSN#Pak@39"],
+[298,669143,"Musab Raza","Jr.2","T","669143.tcs@csn.edu.pk","Pak@C!ty73"],
+[299,678238,"Muhammad Shafique","Jr.2","T","678238.tcs@csn.edu.pk","Pak@C!ty#9"],
+[300,640048,"Umaiza Bashir","Jr.2","T","640048.tcs@csn.edu.pk","CSN@C!ty57"],
+[301,644413,"Eman Fatima","Jr.2","T","644413.tcs@csn.edu.pk","Csn@C!ty49"],
+[302,641435,"Muhammad Arham","Jr.2","T","641435.tcs@csn.edu.pk","Csn#Pak@86"],
+[303,651088,"Mustaeenah Atif Zafar","Jr.2","T","651088.tcs@csn.edu.pk","CSN@Pak!64"],
+[304,633321,"Taimoor Akhtar","Jr.2","T","633321.tcs@csn.edu.pk","C!ty!CSN62"],
+[305,730390,"Muhammad Haider Saleem","Jr.2","T","730390.tcs@csn.edu.pk","C!ty@CSN#4"],
+[306,643101,"Inaya Mughal","Jr.2","T","643101.tcs@csn.edu.pk","C!ty#Csn11"],
+[307,617027,"Zayan Ahmed Qureshi","Jr.2","T","617027.tcs@csn.edu.pk","CSN@C!ty@7"],
+[308,652987,"Aizah Hussain","Jr.2","T","652987.tcs@csn.edu.pk","C!ty!Pak#7"],
+[309,707331,"Saad Sajjad Larik","Jr.2","T","707331.tcs@csn.edu.pk","Csn@C!ty16"],
+[310,618437,"Aleezay Fatima","Jr.2","C","618437.tcs@csn.edu.pk","CSN#C!ty!4"],
+[311,625255,"Abdullah Shah","Jr.2","C","625255.tcs@csn.edu.pk","CSN#C!ty#9"],
+[312,632006,"Ushna Batool","Jr.2","C","632006.tcs@csn.edu.pk","Pak#Csn#22"],
+[313,633487,"Muhammad Shaheer","Jr.2","C","633487.tcs@csn.edu.pk","Smart@Pak9"],
+[314,633835,"Faryal Mirza","Jr.2","C","633835.tcs@csn.edu.pk","Csn#Smart9"],
+[315,643689,"Alizeh Jahangir","Jr.2","C","643689.tcs@csn.edu.pk","Pak!C!ty53"],
+[316,646097,"Muhammad Umar Qureshi","Jr.2","C","646097.tcs@csn.edu.pk","Csn!Smart8"],
+[317,655086,"Mahrukh Mubesher","Jr.2","C","655086.tcs@csn.edu.pk","Csn!Pak@28"],
+[318,658584,"Hamna Ali","Jr.2","C","658584.tcs@csn.edu.pk","C!ty#Pak66"],
+[319,637394,"Abd Al Muqtadir","Jr.2","C","637394.tcs@csn.edu.pk","Smart!Pak2"],
+[320,618682,"Mahir Malik","Jr.2","C","618682.tcs@csn.edu.pk","Pak#C!ty@7"],
+[321,694523,"Shayan Ahad","Jr.2","C","694523.tcs@csn.edu.pk","C!ty@Csn55"],
+[322,696212,"M. Rayyan Kazi","Jr.2","C","696212.tcs@csn.edu.pk","Smart@Csn5"],
+[323,736944,"Abeer Syed Alam","Jr.2","C","736944.tcs@csn.edu.pk","Csn#Pak@23"],
+[324,625800,"SAIM NIZAAR KHOSO","Jr.2","C","625800.tcs@csn.edu.pk","CSN@Csn#11"],
+[325,688554,"Abrish Fatima Bilal","Jr.2","C","688554.tcs@csn.edu.pk","C!ty!Csn@5"],
+[326,744451,"Minsa batool","Jr.2","C","744451.tcs@csn.edu.pk","CSN#C!ty29"],
+[327,725412,"Emaan Asad","Jr.2","C","725412.tcs@csn.edu.pk","C!ty#CSN@4"],
+[328,736944,"Abeer Syed Alam","Jr.2","C","736944.tcs@csn.edu.pk","CSN!Smart1"],
+[329,654991,"Areesha Mubashir","Jr.2","C","654991.tcs@csn.edu.pk","Pak!C!ty65"],
+[330,625800,"SAIM NIZAAR KHOSO","Jr.2","C","625800.tcs@csn.edu.pk","Pak#CSN#84"],
+[331,654990,"Abdul Rehman Awan","Jr.2","C","654990.tcs@csn.edu.pk","CSN@C!ty!7"],
+[332,613733,"M. Ebrahim Bukhari","Jr.2","S","613733.tcs@csn.edu.pk","Csn#Smart2"],
+[333,614055,"Anabiya Danish","Jr.2","S","614055.tcs@csn.edu.pk","Pak@C!ty#6"],
+[334,614357,"Syed M. Hamza","Jr.2","S","614357.tcs@csn.edu.pk","Pak#CSN!63"],
+[335,618861,"Muhammad Aaliyan","Jr.2","S","618861.tcs@csn.edu.pk","CSN@Smart7"],
+[336,640499,"Arham Junaid","Jr.2","S","640499.tcs@csn.edu.pk","CSN!Smart1"],
+[337,643187,"Alaya Daniyal","Jr.2","S","643187.tcs@csn.edu.pk","Pak@Csn#23"],
+[338,646085,"Muhammad Alyan Javed","Jr.2","S","646085.tcs@csn.edu.pk","C!ty!Pak#5"],
+[339,647778,"Muhammad Rohan Zahid","Jr.2","S","647778.tcs@csn.edu.pk","C!ty#CSN95"],
+[340,651016,"Maryam Mustafa","Jr.2","S","651016.tcs@csn.edu.pk","Pak!Smart5"],
+[341,661374,"Taimoor Memon","Jr.2","S","661374.tcs@csn.edu.pk","C!ty@CSN#6"],
+[342,614523,"Muhammad Ibrahim Ashraf","Jr.2","S","614523.tcs@csn.edu.pk","C!ty@Pak!9"],
+[343,633518,"Muhammad Ali Abidi","Jr.2","S","633518.tcs@csn.edu.pk","Csn@C!ty#9"],
+[344,699597,"Syeda Fatima Amir","Jr.2","S","699597.tcs@csn.edu.pk","Csn#Smart5"],
+[345,703118,"Roha","Jr.2","S","703118.tcs@csn.edu.pk","Csn!C!ty73"],
+[346,637661,"Rayyan Ahmed","Jr.2","S","637661.tcs@csn.edu.pk","C!ty!CSN!8"],
+[347,624445,"Yashfa Rashid","Jr.2","S","624445.tcs@csn.edu.pk","Pak!CSN#92"],
+[348,757873,"Fatima Baig","Jr.2","S","757873.tcs@csn.edu.pk","C!ty@Csn#6"],
+[349,759949,"Shafay Falak","Jr.2","S","759949.tcs@csn.edu.pk","C!ty#Csn84"],
+[350,626942,"Muhammad Siyam Jokhio","Jr.2","N","626942.tcs@csn.edu.pk","Csn@C!ty!7"],
+[351,626981,"Miraal Khan","Jr.2","N","626981.tcs@csn.edu.pk","Csn@C!ty66"],
+[352,627181,"Shahryar Hassan","Jr.2","N","627181.tcs@csn.edu.pk","Pak!CSN@24"],
+[353,630481,"Amna Binte Zyad","Jr.2","N","630481.tcs@csn.edu.pk","CSN@Csn@26"],
+[354,633251,"Hadiya Moazzam","Jr.2","N","633251.tcs@csn.edu.pk","Pak!Csn#92"],
+[355,633466,"Syeda Annaya Nabeel","Jr.2","N","633466.tcs@csn.edu.pk","C!ty@CSN28"],
+[356,635010,"Khawaja Zoraiz Adeel","Jr.2","N","635010.tcs@csn.edu.pk","Csn@Pak@95"],
+[357,637491,"Abbas Zaidi","Jr.2","N","637491.tcs@csn.edu.pk","C!ty@Pak64"],
+[358,607874,"Muhammad Raaid","Jr.2","N","607874.tcs@csn.edu.pk","Pak!C!ty@8"],
+[359,671577,"Muhammad Minhaal","Jr.2","N","671577.tcs@csn.edu.pk","Pak!C!ty@4"],
+[360,633489,"Abiha Asad","Jr.2","N","633489.tcs@csn.edu.pk","Smart@CSN5"],
+[361,617035,"Affan Ali Khan","Jr.2","N","617035.tcs@csn.edu.pk","Pak!CSN@13"],
+[362,700550,"Muhammad Huzaifa","Jr.2","N","700550.tcs@csn.edu.pk","Pak!CSN@17"],
+[363,701993,"Sneha Khatri","Jr.2","N","701993.tcs@csn.edu.pk","Csn#Pak@74"],
+[364,701976,"Ayra Usman Qazi","Jr.2","N","701976.tcs@csn.edu.pk","Pak@Csn!28"],
+[365,684091,"Muhammad Ayham Maaz Shamsi","Jr.2","N","684091.tcs@csn.edu.pk","C!ty!Pak#6"],
+[366,654591,"PARISHAY KHAN","Jr.2","N","654591.tcs@csn.edu.pk","Csn#C!ty68"],
+[367,635332,"Musa Ahmed Khan","Jr.2","N","635332.tcs@csn.edu.pk","Pak!C!ty25"],
+[368,700047,"Hassam Zakria Rahupoto","Jr.2","N","700047.tcs@csn.edu.pk","Smart#Csn4"],
+[369,609417,"Hoorain Fatima","Jr.2","E","609417.tcs@csn.edu.pk","C!ty@Csn#9"],
+[370,647622,"Akhtar Abbas","Jr.2","E","647622.tcs@csn.edu.pk","CSN@Pak@74"],
+[371,650632,"Muhammad Hashim","Jr.2","E","650632.tcs@csn.edu.pk","Pak#CSN!61"],
+[372,650914,"Parisha Junaid","Jr.2","E","650914.tcs@csn.edu.pk","Csn#C!ty@8"],
+[373,662933,"Azan Hussain Mirani","Jr.2","E","662933.tcs@csn.edu.pk","Pak#CSN!38"],
+[374,663299,"Sheikh Murtaza Ahmed","Jr.2","E","663299.tcs@csn.edu.pk","C!ty#CSN#8"],
+[375,633284,"Marium Siddiqui","Jr.2","E","633284.tcs@csn.edu.pk","Csn@C!ty@3"],
+[376,668323,"Haroon Ahmed","Jr.2","E","668323.tcs@csn.edu.pk","C!ty!Pak57"],
+[377,671579,"Muhammad Zimad","Jr.2","E","671579.tcs@csn.edu.pk","Pak!C!ty35"],
+[378,615060,"Muhammad Rayyan Awan","Jr.2","E","615060.tcs@csn.edu.pk","CSN!Smart1"],
+[379,613258,"Syeda Najaf Fatima","Jr.2","E","613258.tcs@csn.edu.pk","Pak!Csn@42"],
+[380,632015,"Syed Shauzab Raza","Jr.2","E","632015.tcs@csn.edu.pk","CSN@C!ty72"],
+[381,624941,"Hijaab Zehra","Jr.2","E","624941.tcs@csn.edu.pk","Smart#Pak7"],
+[382,739727,"Syeda Ayat Fatima","Jr.2","E","739727.tcs@csn.edu.pk","Pak#C!ty@6"],
+[383,749632,"Muhammad Zayyan","Jr.2","E","749632.tcs@csn.edu.pk","CSN@C!ty!9"],
+[384,643561,"Abeera Awais","Jr.2","E","643561.tcs@csn.edu.pk","Pak!CSN#75"],
+[385,706760,"Rayyan Babar","Jr.2","E","706760.tcs@csn.edu.pk","CSN@C!ty38"],
+[386,642157,"Syeda Fizza Batool","Jr.2","E","642157.tcs@csn.edu.pk","C!ty!CSN37"],
+[387,709190,"Abdullah Abbasi","Jr.2","E","709190.tcs@csn.edu.pk","ID Not Generated"]
+];
+
+/* ---------- TRANSFORM ---------- */
+const students = RAW.map(r=>({
+  sr:r[0], erp:r[1], name:r[2], cls:r[3], sec:r[4], email:r[5], password:r[6],
+  status: r[6]==="ID Not Generated" ? "Pending" : "Generated"
+}));
+
+const CLASS_ORDER = ["PG","NUR","KG","Jr.1","Jr.2"];
+const classes = CLASS_ORDER.filter(c=>students.some(s=>s.cls===c));
+const sections = [...new Set(students.map(s=>s.sec))].sort();
+const pending = students.filter(s=>s.status==="Pending").length;
+
+/* ---------- KPI ---------- */
+document.getElementById('kpis').innerHTML = `
+  <div class="kpi"><div class="label">Total Students</div><div class="value">${students.length}</div></div>
+  <div class="kpi"><div class="label">Classes</div><div class="value">${classes.length}</div></div>
+  <div class="kpi"><div class="label">Sections</div><div class="value">${sections.length}</div></div>
+  <div class="kpi"><div class="label">IDs Generated</div><div class="value" style="color:#059669">${students.length-pending}</div></div>
+  <div class="kpi"><div class="label">Passwords Pending</div><div class="value" style="color:#dc2626">${pending}</div></div>
+  <div class="kpi"><div class="label">Completion</div><div class="value" style="color:#2563eb">${Math.round((students.length-pending)/students.length*100)}%</div></div>`;
+
+/* ---------- TABS (Class quick filter) ---------- */
+const tabsEl = document.getElementById('tabs');
+["All",...classes].forEach((c,i)=>{
+  const b = document.createElement('button');
+  b.className = 'tab' + (i===0?' active':'');
+  b.textContent = c==="All" ? `🏫 All (${students.length})` : `${c} (${students.filter(s=>s.cls===c).length})`;
+  b.onclick = ()=>{ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    b.classList.add('active'); fClass.value = c==="All" ? "" : c; apply(); };
+  tabsEl.appendChild(b);
+});
+
+/* ---------- CHARTS ---------- */
+const PALETTE=['#4facfe','#a78bfa','#34d399','#fbbf24','#ff6b9d','#00f2fe','#f97316','#8b5cf6'];
+const baseOpts={responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{labels:{color:'#475569',font:{size:11}}}}};
+
+new Chart(document.getElementById('chartClass'),{
+  type:'bar',
+  data:{labels:classes,
+    datasets:[{label:'Students',data:classes.map(c=>students.filter(s=>s.cls===c).length),
+      backgroundColor:classes.map((_,i)=>PALETTE[i%PALETTE.length]+'cc'),
+      borderRadius:8,borderSkipped:false}]},
+  options:{...baseOpts,plugins:{legend:{display:false}},
+    scales:{y:{beginAtZero:true,ticks:{color:'#64748b'}},x:{ticks:{color:'#64748b'}}}}
+});
+
+new Chart(document.getElementById('chartSections'),{
+  type:'bar',
+  data:{labels:classes,
+    datasets:sections.map((sec,i)=>({label:'Section '+sec,
+      data:classes.map(c=>students.filter(s=>s.cls===c&&s.sec===sec).length),
+      backgroundColor:PALETTE[i%PALETTE.length]+'cc',borderRadius:6,borderSkipped:false}))},
+  options:{...baseOpts,plugins:{legend:{position:'bottom',labels:{color:'#475569',font:{size:10}}}},
+    scales:{x:{stacked:true,ticks:{color:'#64748b'}},y:{stacked:true,beginAtZero:true,ticks:{color:'#64748b'}}}}
+});
+
+new Chart(document.getElementById('chartStatus'),{
+  type:'doughnut',
+  data:{labels:['Generated','Pending'],
+    datasets:[{data:[students.length-pending,pending],
+      backgroundColor:['#34d399cc','#ff6b9dcc'],borderWidth:0}]},
+  options:{...baseOpts,cutout:'62%',plugins:{legend:{position:'bottom',labels:{color:'#475569'}}}}
+});
+
+new Chart(document.getElementById('chartPie'),{
+  type:'doughnut',
+  data:{labels:sections.map(s=>'Section '+s),
+    datasets:[{data:sections.map(sec=>students.filter(s=>s.sec===sec).length),
+      backgroundColor:sections.map((_,i)=>PALETTE[i%PALETTE.length]+'cc'),borderWidth:0}]},
+  options:{...baseOpts,cutout:'55%',plugins:{legend:{position:'bottom',labels:{color:'#475569'}}}}
+});
+
+/* ---------- TABLE ---------- */
+const tbody=document.getElementById('tbody'),search=document.getElementById('search'),
+  fClass=document.getElementById('fClass'),fSection=document.getElementById('fSection'),
+  fStatus=document.getElementById('fStatus'),pageInfo=document.getElementById('pageInfo'),
+  prev=document.getElementById('prev'),next=document.getElementById('next');
+let page=0,size=12,sortKey='sr',sortAsc=true,view=[];
+
+classes.forEach(c=>fClass.add(new Option(c,c)));
+sections.forEach(s=>fSection.add(new Option(s,s)));
+
+function apply(){
+  const q=search.value.toLowerCase();
+  view=students.filter(s=>
+    (!q||[s.name,s.erp,s.email].join(' ').toLowerCase().includes(q)) &&
+    (!fClass.value||s.cls===fClass.value) &&
+    (!fSection.value||s.sec===fSection.value) &&
+    (!fStatus.value||s.status===fStatus.value));
+  view.sort((a,b)=>{const A=a[sortKey],B=b[sortKey];
+    return (A>B?1:A<B?-1:0)*(sortAsc?1:-1);});
+  page=0;render();
+}
+function render(){
+  const pages=Math.ceil(view.length/size)||1;
+  page=Math.min(page,pages-1);
+  const rows=view.slice(page*size,page*size+size);
+  tbody.innerHTML=rows.map(s=>`<tr>
+    <td>${s.sr}</td><td>${s.erp}</td><td>${s.name}</td><td>${s.cls}</td><td>${s.sec}</td>
+    <td style="font-size:.75rem">${s.email}</td>
+    <td><span class="pw">${s.password}</span></td>
+    <td><span class="badge ${s.status==='Generated'?'ok':'pending'}">${s.status}</span></td>
+  </tr>`).join('') || `<tr><td colspan="8" style="text-align:center;padding:30px;color:#94a3b8">No records found</td></tr>`;
+  pageInfo.textContent=`Page ${page+1} of ${pages} • ${view.length} records`;
+  prev.disabled=page===0; next.disabled=page>=pages-1;
+}
+prev.onclick=()=>{page--;render();};
+next.onclick=()=>{page++;render();};
+search.oninput=apply; fClass.onchange=apply; fSection.onchange=apply; fStatus.onchange=apply;
+document.querySelectorAll('th').forEach(th=>th.onclick=()=>{
+  const k=th.dataset.k; sortAsc = sortKey===k ? !sortAsc : true; sortKey=k; apply();});
+apply();
+</script>
+</body>
+</html>
